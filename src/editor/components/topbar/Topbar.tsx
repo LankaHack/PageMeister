@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
     IconDesktop,
@@ -6,6 +6,7 @@ import {
     IconEye,
     IconHistory,
     IconImport,
+    IconLayers,
     IconMobile,
     IconPalette,
     IconRedo,
@@ -31,6 +32,11 @@ type TopbarProps = {
     isSaving: boolean;
     onSave: () => void;
     onOpenTokens: () => void;
+    onOpenImport: () => void;
+    onExport: () => void;
+    isExporting: boolean;
+    isWireframeMode: boolean;
+    onToggleWireframeMode: () => void;
 };
 
 const VIEWPORT_OPTIONS: Array<{ id: Viewport; label: string; Icon: typeof IconDesktop }> = [
@@ -52,8 +58,42 @@ export function Topbar({
     isSaving,
     onSave,
     onOpenTokens,
+    onOpenImport,
+    onExport,
+    isExporting,
+    isWireframeMode,
+    onToggleWireframeMode,
 }: TopbarProps): JSX.Element {
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [feedback, setFeedback] = useState<{ id: number; label: string; tone: 'success' | 'error' } | null>(null);
+    const previousSaving = useRef<boolean>(isSaving);
+    const previousExporting = useRef<boolean>(isExporting);
+
+    useEffect(() => {
+        if (previousSaving.current && ! isSaving) {
+            setFeedback({ id: Date.now(), label: 'Gespeichert', tone: 'success' });
+        }
+
+        previousSaving.current = isSaving;
+    }, [isSaving]);
+
+    useEffect(() => {
+        if (previousExporting.current && ! isExporting) {
+            setFeedback({ id: Date.now(), label: 'Export bereit', tone: 'success' });
+        }
+
+        previousExporting.current = isExporting;
+    }, [isExporting]);
+
+    useEffect(() => {
+        if (! feedback) {
+            return;
+        }
+
+        const timeoutId = window.setTimeout(() => setFeedback(null), 2000);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [feedback]);
 
     return (
         <header className="pm-topbar" role="banner">
@@ -147,6 +187,15 @@ export function Topbar({
             </div>
 
             <div className="pm-topbar__group" role="group" aria-label="Globale Aktionen">
+                <button
+                    type="button"
+                    className="pm-btn pm-btn--ghost"
+                    title="Wireframe-Modus"
+                    aria-pressed={isWireframeMode}
+                    onClick={onToggleWireframeMode}
+                >
+                    <IconLayers /> Wireframe
+                </button>
                 <button type="button" className="pm-btn pm-btn--ghost" title="Globale Styles" onClick={onOpenTokens}>
                     <IconPalette /> Styles
                 </button>
@@ -156,15 +205,36 @@ export function Topbar({
             </div>
 
             <div className={classNames('pm-topbar__group', 'pm-topbar__group--actions')} role="group" aria-label="Daten">
-                <button type="button" className="pm-btn pm-btn--ghost" title="HTML importieren">
+                <button type="button" className="pm-btn pm-btn--ghost" title="HTML importieren" onClick={onOpenImport}>
                     <IconImport /> Import
                 </button>
-                <button type="button" className="pm-btn pm-btn--ghost" title="HTML exportieren">
-                    <IconExport /> Export
+                <button
+                    type="button"
+                    className="pm-btn pm-btn--ghost"
+                    title="HTML exportieren"
+                    onClick={onExport}
+                    disabled={isExporting}
+                    aria-busy={isExporting}
+                >
+                    <IconExport /> {isExporting ? 'Exportiere…' : 'Export'}
                 </button>
             </div>
 
             <div className="pm-topbar__group" role="group" aria-label="Veroeffentlichung">
+                <span className="pm-topbar__live" role="status" aria-live="polite">
+                    {feedback && (
+                        <span
+                            key={feedback.id}
+                            className={classNames(
+                                'pm-topbar__feedback',
+                                feedback.tone === 'error' ? 'pm-topbar__feedback--error' : ''
+                            )}
+                        >
+                            <span className="pm-topbar__feedback-dot" aria-hidden="true" />
+                            {feedback.label}
+                        </span>
+                    )}
+                </span>
                 <button
                     type="button"
                     className="pm-btn pm-btn--soft"

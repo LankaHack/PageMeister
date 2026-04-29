@@ -6,6 +6,8 @@ namespace PageMeister\Rendering;
 
 final class WidgetAssetRegistry
 {
+    private const INVALID_PATH_PATTERN = '/(^|\/|\\\\)\.\.?(?:\/|\\\\|$)|[\x00-\x1F]/';
+
     /**
      * @param list<string> $widgetTypes
      * @return array{css:list<array<string, string>>, js:list<array<string, string>>}
@@ -110,17 +112,25 @@ final class WidgetAssetRegistry
 
             $path = is_string($asset['path'] ?? null) ? $asset['path'] : '';
 
-            if ($path === '') {
+            $normalizedPath = $this->normalizeRelativePath($path);
+
+            if ($normalizedPath === null) {
                 continue;
             }
 
             $handle = is_string($asset['handle'] ?? null) && $asset['handle'] !== ''
                 ? $asset['handle']
-                : ('pagemeister-' . $kind . '-' . md5($path));
+                : ('pagemeister-' . $kind . '-' . md5($normalizedPath));
+
+            $sanitizedHandle = sanitize_key($handle);
+
+            if ($sanitizedHandle === '') {
+                continue;
+            }
 
             $normalized[] = [
-                'handle' => sanitize_key($handle),
-                'path' => ltrim($path, '/\\'),
+                'handle' => $sanitizedHandle,
+                'path' => $normalizedPath,
             ];
         }
 
@@ -150,8 +160,34 @@ final class WidgetAssetRegistry
 
     private function assetExists(string $relativePath): bool
     {
-        $absolutePath = PAGEMEISTER_PLUGIN_DIR . ltrim($relativePath, '/\\');
+        $absolutePath = $this->resolveAbsolutePath($relativePath);
+
+        if ($absolutePath === null) {
+            return false;
+        }
 
         return is_readable($absolutePath);
+    }
+
+    private function normalizeRelativePath(string $relativePath): ?string
+    {
+        $normalized = ltrim(str_replace('\\', '/', trim($relativePath)), '/');
+
+        if ($normalized === '' || preg_match(self::INVALID_PATH_PATTERN, $normalized) === 1) {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    private function resolveAbsolutePath(string $relativePath): ?string
+    {
+        $normalized = $this->normalizeRelativePath($relativePath);
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        return PAGEMEISTER_PLUGIN_DIR . $normalized;
     }
 }

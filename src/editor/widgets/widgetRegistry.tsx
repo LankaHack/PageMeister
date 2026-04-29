@@ -1,10 +1,12 @@
 import type { JSX, ReactNode } from 'react';
 
 import {
+    IconBlocks,
     IconButton,
     IconContainer,
     IconHeading,
     IconImage,
+    IconImport,
     IconSection,
     IconText,
 } from '@components/icons/Icons';
@@ -18,20 +20,30 @@ import {
 } from '@editor/types/pageModel';
 import { resolveResponsiveStringValue } from '@editor/responsive/responsiveEngine';
 
-export type WidgetCategory = 'layout' | 'content';
+export const SUPPORTED_WIDGET_CONTROL_TYPES = [
+    'text',
+    'textarea',
+    'select',
+    'segmented',
+    'toggle',
+    'image',
+    'url',
+    'color',
+    'number',
+] as const;
 
-export type WidgetControlType =
-    | 'text'
-    | 'textarea'
-    | 'select'
-    | 'segmented'
-    | 'toggle'
-    | 'image'
-    | 'url'
-    | 'color'
-    | 'number';
+export const SUPPORTED_WIDGET_CONTROL_GROUPS = ['content', 'layout', 'style', 'advanced'] as const;
 
-export type WidgetControlGroup = 'content' | 'layout' | 'style' | 'advanced';
+export type WidgetCategory = string;
+
+export type WidgetControlType = typeof SUPPORTED_WIDGET_CONTROL_TYPES[number];
+
+export type WidgetControlGroup = typeof SUPPORTED_WIDGET_CONTROL_GROUPS[number];
+
+export type WidgetCategoryDefinition = {
+    id: WidgetCategory;
+    label: string;
+};
 
 export type WidgetControlOption = {
     label: string;
@@ -78,12 +90,14 @@ export type WidgetDefinition = {
     type: string;
     title: string;
     category: WidgetCategory;
-    icon: typeof IconSection;
+    categoryLabel?: string;
+    icon?: typeof IconSection;
     description: string;
     defaultProps: Record<string, JsonValue>;
     defaultStyles?: Partial<ResponsiveNodeStyles>;
     defaultExport?: ExportMapping;
     allowedChildren?: string[];
+    keywords?: string[];
     controls: WidgetControlDefinition[];
     renderEditor: (context: WidgetEditorRenderContext) => JSX.Element;
     renderFrontend: (context: WidgetFrontendRenderContext) => FrontendRenderResult;
@@ -94,6 +108,7 @@ const BASE_WIDGETS: WidgetDefinition[] = [
         type: 'section',
         title: 'Section',
         category: 'layout',
+        categoryLabel: 'Layout',
         icon: IconSection,
         description: 'Voller horizontaler Inhaltsbereich mit eigenem Abschnittsrahmen.',
         defaultProps: {
@@ -157,6 +172,7 @@ const BASE_WIDGETS: WidgetDefinition[] = [
         type: 'container',
         title: 'Container',
         category: 'layout',
+        categoryLabel: 'Layout',
         icon: IconContainer,
         description: 'Generischer Wrapper fuer Layout, Gruppierung und Ausrichtung.',
         defaultProps: {
@@ -241,6 +257,7 @@ const BASE_WIDGETS: WidgetDefinition[] = [
         type: 'heading',
         title: 'Heading',
         category: 'content',
+        categoryLabel: 'Inhalt',
         icon: IconHeading,
         description: 'Ueberschrift mit freier Level-Wahl und optionalem Eyebrow.',
         defaultProps: {
@@ -306,6 +323,7 @@ const BASE_WIDGETS: WidgetDefinition[] = [
         type: 'text',
         title: 'Text',
         category: 'content',
+        categoryLabel: 'Inhalt',
         icon: IconText,
         description: 'Fliessender Text fuer Beschreibungen, Lead-Abschnitte und Copy.',
         defaultProps: {
@@ -364,6 +382,7 @@ const BASE_WIDGETS: WidgetDefinition[] = [
         type: 'image',
         title: 'Bild',
         category: 'content',
+        categoryLabel: 'Inhalt',
         icon: IconImage,
         description: 'Bild-Widget mit Quelle, Alt-Text und optionaler Caption.',
         defaultProps: {
@@ -405,6 +424,7 @@ const BASE_WIDGETS: WidgetDefinition[] = [
         type: 'button',
         title: 'Button',
         category: 'content',
+        categoryLabel: 'Inhalt',
         icon: IconButton,
         description: 'Handlungsstarker CTA mit Label, Ziel und Variantenstil.',
         defaultProps: {
@@ -488,20 +508,118 @@ const BASE_WIDGETS: WidgetDefinition[] = [
             html: escapeHtml(readStringProp(node, 'text', 'Jetzt starten')),
         }),
     },
+    {
+        type: 'html',
+        title: 'Custom HTML',
+        category: 'content',
+        categoryLabel: 'Inhalt',
+        icon: IconImport,
+        description: 'Fallback fuer importierte oder manuell uebernommene HTML-Strukturen.',
+        defaultProps: {
+            html: '<div>Custom HTML</div>',
+            label: 'Custom HTML',
+        },
+        defaultExport: {
+            mode: 'raw',
+            tagName: 'div',
+            classes: ['pm-html'],
+        },
+        controls: [
+            { key: 'label', label: 'Label', type: 'text', group: 'content', placeholder: 'Custom HTML' },
+            { key: 'html', label: 'Markup', type: 'textarea', group: 'content', placeholder: '<div>…</div>' },
+        ],
+        renderEditor: ({ node, isSelected }) => (
+            <div className={widgetClassName('html', isSelected, node)}>
+                <div className="pm-widget__label">Custom HTML</div>
+                <pre
+                    className="pm-widget-html__preview"
+                    style={{
+                        margin: 0,
+                        whiteSpace: 'pre-wrap',
+                        fontSize: 'var(--pm-font-size-xs)',
+                        lineHeight: 1.5,
+                        color: 'var(--pm-color-text-muted)',
+                    }}
+                >
+                    {readStringProp(node, 'html', '')}
+                </pre>
+            </div>
+        ),
+        renderFrontend: ({ node }) => ({
+            tagName: 'div',
+            attributes: {
+                class: 'pm-html',
+            },
+            html: readStringProp(node, 'html', ''),
+        }),
+    },
 ];
 
-const WIDGET_MAP = new Map(BASE_WIDGETS.map((widget) => [widget.type, widget]));
+const DEFAULT_CATEGORY_ORDER = ['layout', 'content'];
+
+const WIDGET_MAP = new Map<string, WidgetDefinition>();
+const WIDGET_ORDER: string[] = [];
+
+registerWidgets(BASE_WIDGETS);
+
+export function defineWidget(definition: WidgetDefinition): WidgetDefinition {
+    return normalizeWidgetDefinition(definition);
+}
+
+export function registerWidget(definition: WidgetDefinition): WidgetDefinition {
+    const normalized = normalizeWidgetDefinition(definition);
+
+    if (WIDGET_MAP.has(normalized.type)) {
+        throw new Error(`Widget type "${normalized.type}" is already registered.`);
+    }
+
+    WIDGET_MAP.set(normalized.type, normalized);
+    WIDGET_ORDER.push(normalized.type);
+
+    return normalized;
+}
+
+export function registerWidgets(definitions: WidgetDefinition[]): WidgetDefinition[] {
+    return definitions.map((definition) => registerWidget(definition));
+}
 
 export function getWidgetDefinition(type: string): WidgetDefinition | null {
     return WIDGET_MAP.get(type) ?? null;
 }
 
 export function getWidgetDefinitions(): WidgetDefinition[] {
-    return BASE_WIDGETS;
+    return WIDGET_ORDER
+        .map((type) => WIDGET_MAP.get(type) ?? null)
+        .filter((widget): widget is WidgetDefinition => widget !== null);
 }
 
 export function getWidgetsByCategory(category: WidgetCategory): WidgetDefinition[] {
-    return BASE_WIDGETS.filter((widget) => widget.category === category);
+    return getWidgetDefinitions().filter((widget) => widget.category === category);
+}
+
+export function getWidgetCategories(): WidgetCategoryDefinition[] {
+    const labels = new Map<WidgetCategory, string>();
+
+    getWidgetDefinitions().forEach((widget) => {
+        if (!labels.has(widget.category)) {
+            labels.set(widget.category, widget.categoryLabel?.trim() || formatCategoryLabel(widget.category));
+        }
+    });
+
+    return Array.from(labels.entries())
+        .map(([id, label]) => ({ id, label }))
+        .sort((left, right) => {
+            const leftOrder = DEFAULT_CATEGORY_ORDER.indexOf(left.id);
+            const rightOrder = DEFAULT_CATEGORY_ORDER.indexOf(right.id);
+            const normalizedLeftOrder = leftOrder === -1 ? Number.MAX_SAFE_INTEGER : leftOrder;
+            const normalizedRightOrder = rightOrder === -1 ? Number.MAX_SAFE_INTEGER : rightOrder;
+
+            if (normalizedLeftOrder !== normalizedRightOrder) {
+                return normalizedLeftOrder - normalizedRightOrder;
+            }
+
+            return left.label.localeCompare(right.label);
+        });
 }
 
 export function createWidgetNode(type: string, id: string, parentId: string | null = null): BuilderNode {
@@ -532,7 +650,7 @@ export function createWidgetNode(type: string, id: string, parentId: string | nu
         label: definition.title,
         parentId,
         childIds: [],
-        props: { ...definition.defaultProps },
+        props: cloneJsonRecord(definition.defaultProps),
         styles,
         bindings: {},
         visibility: {
@@ -541,7 +659,7 @@ export function createWidgetNode(type: string, id: string, parentId: string | nu
             mobile: true,
         },
         animation: {},
-        export: definition.defaultExport,
+        export: definition.defaultExport ? cloneJsonRecord(definition.defaultExport) as ExportMapping : undefined,
         meta: {
             createdAt: now,
             updatedAt: now,
@@ -562,17 +680,89 @@ function applyDefaultStyles(defaultStyles: WidgetDefinition['defaultStyles']): R
     return {
         desktop: {
             ...styles.desktop,
-            ...defaultStyles.desktop,
+            ...cloneJsonRecord(defaultStyles.desktop ?? {}),
         },
         tablet: {
             ...styles.tablet,
-            ...defaultStyles.tablet,
+            ...cloneJsonRecord(defaultStyles.tablet ?? {}),
         },
         mobile: {
             ...styles.mobile,
-            ...defaultStyles.mobile,
+            ...cloneJsonRecord(defaultStyles.mobile ?? {}),
         },
     };
+}
+
+function normalizeWidgetDefinition(definition: WidgetDefinition): WidgetDefinition {
+    if (definition.type.trim() === '') {
+        throw new Error('Widget definitions require a non-empty type.');
+    }
+
+    if (definition.title.trim() === '') {
+        throw new Error(`Widget "${definition.type}" requires a non-empty title.`);
+    }
+
+    if (definition.category.trim() === '') {
+        throw new Error(`Widget "${definition.type}" requires a non-empty category.`);
+    }
+
+    if (definition.description.trim() === '') {
+        throw new Error(`Widget "${definition.type}" requires a description.`);
+    }
+
+    if (typeof definition.renderEditor !== 'function' || typeof definition.renderFrontend !== 'function') {
+        throw new Error(`Widget "${definition.type}" requires editor and frontend renderers.`);
+    }
+
+    const duplicateControlKeys = new Set<string>();
+    const seenControlKeys = new Set<string>();
+
+    definition.controls.forEach((control) => {
+        if (seenControlKeys.has(control.key)) {
+            duplicateControlKeys.add(control.key);
+        }
+
+        seenControlKeys.add(control.key);
+    });
+
+    if (duplicateControlKeys.size > 0) {
+        throw new Error(`Widget "${definition.type}" has duplicate control keys: ${Array.from(duplicateControlKeys).join(', ')}.`);
+    }
+
+    return {
+        ...definition,
+        type: definition.type.trim(),
+        title: definition.title.trim(),
+        category: definition.category.trim(),
+        categoryLabel: definition.categoryLabel?.trim(),
+        icon: definition.icon ?? IconBlocks,
+        description: definition.description.trim(),
+        keywords: definition.keywords?.map((keyword) => keyword.trim()).filter((keyword) => keyword !== ''),
+        defaultProps: cloneJsonRecord(definition.defaultProps),
+        defaultStyles: definition.defaultStyles ? cloneJsonRecord(definition.defaultStyles) as Partial<ResponsiveNodeStyles> : undefined,
+        defaultExport: definition.defaultExport ? cloneJsonRecord(definition.defaultExport) as ExportMapping : undefined,
+        controls: definition.controls.map((control) => ({
+            ...control,
+            key: control.key.trim(),
+            label: control.label.trim(),
+        })),
+    };
+}
+
+function cloneJsonRecord<T>(value: T): T {
+    return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function formatCategoryLabel(category: string): string {
+    if (category === '') {
+        return 'Widgets';
+    }
+
+    return category
+        .split(/[-_\s]+/)
+        .filter(Boolean)
+        .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+        .join(' ');
 }
 
 function readStringProp(node: BuilderNode, key: string, fallback = ''): string {

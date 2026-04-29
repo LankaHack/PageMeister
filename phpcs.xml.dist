@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<ruleset name="PageMeister">
+    <description>PHP coding standards for the PageMeister plugin.</description>
+
+    <arg name="basepath" value="."/>
+    <arg name="colors"/>
+
+    <file>pagemeister.php</file>
+    <file>includes</file>
+    <file>tests/php</file>
+
+    <exclude-pattern>vendor/*</exclude-pattern>
+
+    <rule ref="PSR12"/>
+</ruleset>

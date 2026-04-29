@@ -6,6 +6,7 @@ import {
     refreshLinkedGlobalComponents,
 } from '@editor/reusable/reusableContent';
 import {
+    createHistorySnapshot,
     createDefaultPageModel,
     createInitialEditorDocument,
     type BreakpointName,
@@ -13,6 +14,8 @@ import {
     type BuilderEditorDocument,
     type BuilderPageModel,
     type DesignToken,
+    type HtmlExportResult,
+    type HtmlImportResult,
     type JsonValue,
     type ReusableLibraryItem,
     type ReusableLibraryScope,
@@ -48,6 +51,18 @@ type LibraryItemsApiResponse = {
 type LibraryItemApiResponse = {
     item: ReusableLibraryItem;
 };
+
+type HtmlImportApiResponse = HtmlImportResult & {
+    importedAt?: string;
+};
+
+type HtmlExportApiResponse = HtmlExportResult & {
+    generatedAt?: string;
+};
+
+const MAX_IMPORT_HTML_BYTES = 1_000_000;
+const MAX_EXPORT_REQUEST_BYTES = 1_500_000;
+const MAX_DOWNLOAD_ARCHIVE_BYTES = 5_000_000;
 
 export type PageDocumentStore = {
     document: BuilderEditorDocument;
@@ -86,6 +101,9 @@ export type PageDocumentStore = {
     applyPageTemplate: (itemId: string) => void;
     insertSectionTemplate: (itemId: string) => void;
     insertGlobalComponent: (itemId: string, syncMode: 'detached' | 'linked') => void;
+    previewHtmlImport: (html: string) => Promise<HtmlImportResult | null>;
+    applyHtmlImportResult: (result: HtmlImportResult) => void;
+    exportHtml: () => Promise<boolean>;
     undo: () => void;
     redo: () => void;
     loadDocument: () => Promise<void>;
@@ -105,6 +123,8 @@ export function usePageDocumentStore(bootState: EditorBootState): PageDocumentSt
     const canPersist = bootState.postId > 0 && bootState.restApiBase !== '' && bootState.restNonce !== '';
     const endpoint = useMemo(() => buildPageEndpoint(bootState.restApiBase, bootState.postId), [bootState.restApiBase, bootState.postId]);
     const libraryEndpoint = useMemo(() => buildLibraryEndpoint(bootState.restApiBase), [bootState.restApiBase]);
+    const importEndpoint = useMemo(() => buildHtmlImportEndpoint(bootState.restApiBase), [bootState.restApiBase]);
+    const exportEndpoint = useMemo(() => buildHtmlExportEndpoint(bootState.restApiBase), [bootState.restApiBase]);
     const runtimePostId = bootState.postId;
     const runtimeSchemaVersion = bootState.pageModelVersion;
     const runtimeNonce = bootState.restNonce;
@@ -641,6 +661,112 @@ export function usePageDocumentStore(bootState: EditorBootState): PageDocumentSt
         });
     }, [insertReusableFragment, libraryItems]);
 
+    const previewHtmlImport = useCallback(async (html: string): Promise<HtmlImportResult | null> => {
+        if (importEndpoint === null || runtimeNonce === '') {
+            setErrorMessage('HTML-Import ist ohne REST-Kontext nicht verfuegbar.');
+            setStatus('error');
+            setStatusMessage('HTML-Import nicht verfuegbar');
+
+            return null;
+        }
+
+        if (estimateStringBytes(html) > MAX_IMPORT_HTML_BYTES) {
+            setErrorMessage(`Der HTML-Import ist auf ${MAX_IMPORT_HTML_BYTES.toLocaleString('de-DE')} Bytes begrenzt.`);
+            setStatus('error');
+            setStatusMessage('HTML-Analyse abgebrochen');
+
+            return null;
+        }
+
+        setStatus('loading');
+        setErrorMessage(null);
+        setStatusMessage('Analysiere HTML …');
+
+        try {
+            const response = await fetch(importEndpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-WP-Nonce': runtimeNonce,
+                },
+                body: JSON.stringify({
+                    postId: runtimePostId > 0 ? runtimePostId : undefined,
+                    html,
+                }),
+            });
+
+            const payload = await parseHtmlImportResponse(response);
+            setStatus('idle');
+            setStatusMessage(`Analyse abgeschlossen · ${payload.report.mappedNodeCount} Knoten erkannt`);
+
+            return payload;
+        } catch (error) {
+            const nextErrorMessage = toErrorMessage(error);
+            setStatus('error');
+            setErrorMessage(nextErrorMessage);
+            setStatusMessage('HTML-Analyse fehlgeschlagen');
+
+            return null;
+        }
+    }, [importEndpoint, runtimeNonce, runtimePostId, runtimeSchemaVersion]);
+
+    const applyHtmlImportResult = useCallback((result: HtmlImportResult): void => {
+        setDocument(createImportedDocumentFromApi(result.page, runtimePostId, runtimeSchemaVersion));
+        setStatus('idle');
+        setErrorMessage(null);
+        setStatusMessage(`HTML importiert · ${result.report.mappedNodeCount} Knoten uebernommen`);
+    }, [runtimePostId, runtimeSchemaVersion]);
+
+    const exportHtml = useCallback(async (): Promise<boolean> => {
+        if (exportEndpoint === null || runtimeNonce === '') {
+            setErrorMessage('HTML-Export ist ohne REST-Kontext nicht verfuegbar.');
+            setStatus('error');
+            setStatusMessage('HTML-Export nicht verfuegbar');
+
+            return false;
+        }
+
+        if (estimateStringBytes(JSON.stringify(document.page)) > MAX_EXPORT_REQUEST_BYTES) {
+            setErrorMessage(`Das aktuelle Seitenmodell ist fuer den direkten Export zu gross (${MAX_EXPORT_REQUEST_BYTES.toLocaleString('de-DE')} Bytes Limit).`);
+            setStatus('error');
+            setStatusMessage('HTML-Export abgebrochen');
+
+            return false;
+        }
+
+        setStatus('loading');
+        setErrorMessage(null);
+        setStatusMessage('Baue Exportpaket …');
+
+        try {
+            const response = await fetch(exportEndpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-WP-Nonce': runtimeNonce,
+                },
+                body: JSON.stringify({
+                    postId: runtimePostId > 0 ? runtimePostId : undefined,
+                    page: document.page,
+                }),
+            });
+
+            const payload = await parseHtmlExportResponse(response);
+            downloadBase64Archive(payload.fileName, payload.archiveBase64);
+            setStatus('idle');
+            setStatusMessage(`Export bereit · ${payload.report.fileCount} Dateien verpackt`);
+
+            return true;
+        } catch (error) {
+            const nextErrorMessage = toErrorMessage(error);
+            setStatus('error');
+            setErrorMessage(nextErrorMessage);
+            setStatusMessage('HTML-Export fehlgeschlagen');
+
+            return false;
+        }
+    }, [document.page, exportEndpoint, runtimeNonce, runtimePostId]);
+
     const undo = useCallback((): void => {
         let nextLabel: string | null = null;
 
@@ -756,6 +882,9 @@ export function usePageDocumentStore(bootState: EditorBootState): PageDocumentSt
         applyPageTemplate,
         insertSectionTemplate,
         insertGlobalComponent,
+        previewHtmlImport,
+        applyHtmlImportResult,
+        exportHtml,
         undo,
         redo,
         loadDocument,
@@ -777,6 +906,40 @@ function createDocumentFromApi(
     runtimePostId: number,
     runtimeSchemaVersion: number
 ): BuilderEditorDocument {
+    const normalizedPage = normalizeRuntimePage(page, runtimePostId, runtimeSchemaVersion);
+
+    return createInitialEditorDocument(normalizedPage);
+}
+
+function createImportedDocumentFromApi(
+    page: BuilderPageModel,
+    runtimePostId: number,
+    runtimeSchemaVersion: number
+): BuilderEditorDocument {
+    const normalizedPage = normalizeRuntimePage(page, runtimePostId, runtimeSchemaVersion);
+    const snapshot = createHistorySnapshot(normalizedPage, 'HTML importiert', 'import');
+
+    return {
+        page: normalizedPage,
+        history: {
+            current: snapshot,
+            past: [],
+            future: [],
+        },
+        selection: {
+            selectedNodeId: normalizedPage.rootNodeIds[0] ?? null,
+            hoveredNodeId: null,
+            activeBreakpoint: 'desktop',
+        },
+        dirty: true,
+    };
+}
+
+function normalizeRuntimePage(
+    page: BuilderPageModel,
+    runtimePostId: number,
+    runtimeSchemaVersion: number
+): BuilderPageModel {
     const normalizedPage: BuilderPageModel = {
         ...page,
         schemaVersion: typeof page.schemaVersion === 'number' ? page.schemaVersion : runtimeSchemaVersion,
@@ -786,7 +949,7 @@ function createDocumentFromApi(
         },
     };
 
-    return createInitialEditorDocument(normalizedPage);
+    return normalizedPage;
 }
 
 function buildPageEndpoint(restApiBase: string, postId: number): string | null {
@@ -803,6 +966,22 @@ function buildLibraryEndpoint(restApiBase: string): string | null {
     }
 
     return `${restApiBase.replace(/\/+$/, '')}/library`;
+}
+
+function buildHtmlImportEndpoint(restApiBase: string): string | null {
+    if (restApiBase === '') {
+        return null;
+    }
+
+    return `${restApiBase.replace(/\/+$/, '')}/imports/html`;
+}
+
+function buildHtmlExportEndpoint(restApiBase: string): string | null {
+    if (restApiBase === '') {
+        return null;
+    }
+
+    return `${restApiBase.replace(/\/+$/, '')}/exports/html`;
 }
 
 async function parseApiResponse(response: Response): Promise<PageModelApiResponse> {
@@ -847,6 +1026,34 @@ async function parseLibraryItemResponse(response: Response): Promise<LibraryItem
     return payload;
 }
 
+async function parseHtmlImportResponse(response: Response): Promise<HtmlImportApiResponse> {
+    const payload = (await response.json()) as unknown;
+
+    if (! response.ok) {
+        throw new Error(readApiErrorMessage(payload, response.status));
+    }
+
+    if (! isHtmlImportResponse(payload)) {
+        throw new Error('Ungueltige API-Antwort vom PageMeister-Importendpoint.');
+    }
+
+    return payload;
+}
+
+async function parseHtmlExportResponse(response: Response): Promise<HtmlExportApiResponse> {
+    const payload = (await response.json()) as unknown;
+
+    if (! response.ok) {
+        throw new Error(readApiErrorMessage(payload, response.status));
+    }
+
+    if (! isHtmlExportResponse(payload)) {
+        throw new Error('Ungueltige API-Antwort vom PageMeister-Exportendpoint.');
+    }
+
+    return payload;
+}
+
 function isApiResponse(payload: unknown): payload is PageModelApiResponse {
     if (! payload || typeof payload !== 'object') {
         return false;
@@ -875,6 +1082,32 @@ function isLibraryItemResponse(payload: unknown): payload is LibraryItemApiRespo
     return Boolean(candidate.item) && typeof candidate.item === 'object';
 }
 
+function isHtmlImportResponse(payload: unknown): payload is HtmlImportApiResponse {
+    if (! payload || typeof payload !== 'object') {
+        return false;
+    }
+
+    const candidate = payload as Partial<HtmlImportApiResponse>;
+
+    return Boolean(candidate.page)
+        && typeof candidate.page === 'object'
+        && Boolean(candidate.report)
+        && typeof candidate.report === 'object';
+}
+
+function isHtmlExportResponse(payload: unknown): payload is HtmlExportApiResponse {
+    if (! payload || typeof payload !== 'object') {
+        return false;
+    }
+
+    const candidate = payload as Partial<HtmlExportApiResponse>;
+
+    return typeof candidate.fileName === 'string'
+        && typeof candidate.archiveBase64 === 'string'
+        && Boolean(candidate.report)
+        && typeof candidate.report === 'object';
+}
+
 function readApiErrorMessage(payload: unknown, status: number): string {
     if (payload && typeof payload === 'object') {
         const candidate = payload as { message?: unknown };
@@ -893,6 +1126,41 @@ function toErrorMessage(error: unknown): string {
     }
 
     return 'Unbekannter Fehler beim Verarbeiten des Seitenmodells.';
+}
+
+function downloadBase64Archive(fileName: string, archiveBase64: string): void {
+    if (estimateBase64DecodedBytes(archiveBase64) > MAX_DOWNLOAD_ARCHIVE_BYTES) {
+        throw new Error(`Das Exportarchiv ueberschreitet das Download-Limit von ${MAX_DOWNLOAD_ARCHIVE_BYTES.toLocaleString('de-DE')} Bytes.`);
+    }
+
+    const binary = window.atob(archiveBase64);
+    const bytes = new Uint8Array(binary.length);
+
+    for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+    }
+
+    const blob = new Blob([bytes], { type: 'application/zip' });
+    const url = window.URL.createObjectURL(blob);
+    const link = window.document.createElement('a');
+
+    link.href = url;
+    link.download = fileName;
+    link.style.display = 'none';
+    window.document.body.append(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+}
+
+function estimateStringBytes(value: string): number {
+    return new Blob([value]).size;
+}
+
+function estimateBase64DecodedBytes(value: string): number {
+    const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+
+    return Math.floor((value.length * 3) / 4) - padding;
 }
 
 function extractSelectionFragment(page: BuilderPageModel, selectedNodeId: string | null): TemplateFragment | null {

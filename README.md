@@ -41,8 +41,26 @@ Verfuegbare Skripte:
 - `npm run dev` startet den Vite-Dev-Server fuer die Editor-Entwicklung.
 - `npm run build` schreibt das Produktionsbundle nach `build/editor`.
 - `npm run preview` startet eine lokale Vorschau des Vite-Bundles.
+- `npm run lint` prueft das Frontend inklusive Tests per ESLint.
 - `npm run typecheck` prueft die TypeScript-Typen.
+- `npm run test:unit` fuehrt Frontend-Unit-Tests mit Vitest aus.
+- `npm run test:e2e` startet die Playwright-Grundlage fuer Builder-Flows.
 - `npm run check` kombiniert Typecheck und Produktionsbuild.
+
+## Custom Widget SDK
+
+PageMeister enthaelt jetzt eine erste SDK-Grundlage fuer externe Widgets.
+
+- Die Runtime-API wird im Builder unter `window.PageMeisterWidgetSDK` bereitgestellt.
+- Widgets koennen zur Laufzeit registriert werden und erscheinen danach in Bibliothek, Properties und Command-System.
+- Freie Kategorien werden unterstuetzt; die linke Sidebar gruppiert registrierte Widgets dynamisch.
+- Deklarative Export-Mappings koennen direkt am Widget hinterlegt werden und werden vom PHP-HTML-Export fuer unbekannte Widget-Typen verwendet.
+- Widget-spezifische Frontend-Assets koennen serverseitig ueber den Filter `pagemeister_widget_assets` angebunden werden.
+
+Dokumentation:
+
+- [docs/sdk/README.md](docs/sdk/README.md)
+- [docs/sdk/custom-widgets.md](docs/sdk/custom-widgets.md)
 
 ## Frontend Rendering und Asset-Loading
 

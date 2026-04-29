@@ -117,6 +117,16 @@ final class PageModelValidator
             return $this->error('invalid_export_settings', __('export must be an object.', 'pagemeister'));
         }
 
+        if (isset($payload['export']['assetBasePath'])) {
+            if (! is_string($payload['export']['assetBasePath'])) {
+                return $this->error('invalid_export_asset_base_path', __('export.assetBasePath must be a string.', 'pagemeister'));
+            }
+
+            if (preg_match('/(^|\/|\\\\)\.\.?(?:\/|\\\\|$)|[\x00-\x1F]/', $payload['export']['assetBasePath']) === 1) {
+                return $this->error('invalid_export_asset_base_path', __('export.assetBasePath must stay within the export package.', 'pagemeister'));
+            }
+        }
+
         return $payload;
     }
 

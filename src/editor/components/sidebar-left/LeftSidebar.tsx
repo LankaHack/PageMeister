@@ -15,7 +15,7 @@ import {
 } from '@components/icons/Icons';
 import { DND_MIME_TYPE, parseDragPayload, serializeDragPayload, type DragPayload } from '@editor/dnd/dragPayload';
 import type { BuilderNode, BuilderPageModel, ReusableLibraryItem, ReusableLibraryScope } from '@editor/types/pageModel';
-import { getWidgetDefinition, getWidgetDefinitions, type WidgetCategory, type WidgetDefinition } from '@editor/widgets/widgetRegistry';
+import { getWidgetCategories, getWidgetDefinition, getWidgetDefinitions, type WidgetDefinition } from '@editor/widgets/widgetRegistry';
 
 type SidebarTab = 'elements' | 'navigator' | 'templates' | 'globals';
 
@@ -53,11 +53,6 @@ const TABS: Array<{ id: SidebarTab; label: string; Icon: typeof IconBlocks }> = 
     { id: 'globals', label: 'Komponenten', Icon: IconComponents },
 ];
 
-const CATEGORY_LABELS: Record<WidgetCategory, string> = {
-    layout: 'Layout',
-    content: 'Inhalt',
-};
-
 export function LeftSidebar({
     page,
     libraryItems,
@@ -88,13 +83,15 @@ export function LeftSidebar({
                 return true;
             }
 
-            return `${widget.title} ${widget.description}`.toLowerCase().includes(filterTerm);
+            return `${widget.title} ${widget.description} ${(widget.keywords ?? []).join(' ')}`.toLowerCase().includes(filterTerm);
         });
 
-        return (Object.keys(CATEGORY_LABELS) as WidgetCategory[])
+        const categories = getWidgetCategories();
+
+        return categories
             .map((category) => ({
-                title: CATEGORY_LABELS[category],
-                items: widgets.filter((widget) => widget.category === category),
+                title: category.label,
+                items: widgets.filter((widget) => widget.category === category.id),
             }))
             .filter((group) => group.items.length > 0);
     }, [query]);
@@ -131,9 +128,9 @@ export function LeftSidebar({
                 </label>
             </div>
 
-            <div className="pm-sidebar__body" role="tabpanel">
+            <div className="pm-sidebar__body" role="tabpanel" key={activeTab}>
                 {activeTab === 'elements' && (
-                    <ElementsPanel groups={filteredGroups} onInsertWidget={onInsertWidget} />
+                    <ElementsPanel groups={filteredGroups} hasQuery={query.trim() !== ''} onInsertWidget={onInsertWidget} />
                 )}
                 {activeTab === 'navigator' && (
                     <NavigatorPanel
@@ -179,15 +176,23 @@ export function LeftSidebar({
 
 function ElementsPanel({
     groups,
+    hasQuery,
     onInsertWidget,
 }: {
     groups: Array<{ title: string; items: WidgetDefinition[] }>;
+    hasQuery: boolean;
     onInsertWidget: (widgetType: string) => void;
 }): JSX.Element {
     if (groups.length === 0) {
         return (
-            <div style={{ padding: '24px 4px', textAlign: 'center', color: 'var(--pm-color-text-muted)' }}>
-                <p style={{ margin: 0, fontSize: 'var(--pm-font-size-sm)' }}>Keine Widgets gefunden.</p>
+            <div className="pm-empty-state pm-empty-state--compact">
+                <span className="pm-empty-state__icon" aria-hidden="true"><IconBlocks size={20} /></span>
+                <h4 className="pm-empty-state__title">{hasQuery ? 'Nichts gefunden' : 'Bibliothek leer'}</h4>
+                <p className="pm-empty-state__text">
+                    {hasQuery
+                        ? 'Kein Widget passt zu deiner Suche. Versuche einen anderen Begriff.'
+                        : 'Sobald Widgets registriert sind, erscheinen sie hier kategorisiert.'}
+                </p>
             </div>
         );
     }
@@ -199,7 +204,7 @@ function ElementsPanel({
                     <h3 className="pm-sidebar__section-title">{group.title}</h3>
                     <div className="pm-element-grid">
                         {group.items.map((widget) => {
-                            const Icon = widget.icon;
+                            const Icon = widget.icon ?? IconBlocks;
 
                             return (
                                 <button
@@ -583,7 +588,17 @@ function NavigatorPanel({
                             onDropZoneLeave={handleDropZoneLeave}
                         />
                     )}
-                    <span>{isFiltering ? 'Keine passenden Knoten gefunden.' : 'Noch keine Knoten vorhanden.'}</span>
+                    <div className="pm-empty-state pm-empty-state--compact">
+                        <span className="pm-empty-state__icon" aria-hidden="true"><IconLayers size={20} /></span>
+                        <h4 className="pm-empty-state__title">
+                            {isFiltering ? 'Keine Treffer' : 'Seite ist leer'}
+                        </h4>
+                        <p className="pm-empty-state__text">
+                            {isFiltering
+                                ? 'Kein Knoten entspricht deinem Filter.'
+                                : 'Ziehe ein Element aus der Bibliothek in den Canvas, um die Struktur aufzubauen.'}
+                        </p>
+                    </div>
                 </div>
             ) : (
                 <>
@@ -893,11 +908,10 @@ function LibrarySection({
 
 function PlaceholderPanel({ title, body }: { title: string; body: string }): JSX.Element {
     return (
-        <div style={{ padding: '8px 4px' }}>
-            <h3 className="pm-sidebar__section-title" style={{ marginTop: 0 }}>{title}</h3>
-            <p style={{ margin: 0, color: 'var(--pm-color-text-muted)', fontSize: 'var(--pm-font-size-sm)', lineHeight: 'var(--pm-line-height-relaxed)' }}>
-                {body}
-            </p>
+        <div className="pm-empty-state pm-empty-state--compact">
+            <span className="pm-empty-state__icon" aria-hidden="true"><IconTemplate size={20} /></span>
+            <h4 className="pm-empty-state__title">{title}</h4>
+            <p className="pm-empty-state__text">{body}</p>
         </div>
     );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { IconEye, IconEyeOff } from '@components/icons/Icons';
+import { IconBlocks, IconEye, IconEyeOff } from '@components/icons/Icons';
 import {
     isTokenReference,
     listTokensInCollection,
@@ -149,13 +149,16 @@ export function RightSidebar({
                 </div>
             </div>
 
-            <div className="pm-properties__body" role="tabpanel">
+            <div className="pm-properties__body" role="tabpanel" key={selectedNode ? `${selectedNode.id}:${activeTab}` : 'empty'}>
                 {! selectedNode || ! definition ? (
-                    <PropertyGroup title="Vorschau">
-                        <PropertyRow label="Element">
-                            <span className="pm-properties__empty">—</span>
-                        </PropertyRow>
-                    </PropertyGroup>
+                    <div className="pm-empty-state">
+                        <span className="pm-empty-state__icon" aria-hidden="true"><IconBlocks size={22} /></span>
+                        <h4 className="pm-empty-state__title">Keine Auswahl</h4>
+                        <p className="pm-empty-state__text">
+                            Waehle ein Element im Canvas oder Navigator, um seine Eigenschaften zu bearbeiten.
+                        </p>
+                        <span className="pm-empty-state__hint">Tipp · Esc loescht die Auswahl</span>
+                    </div>
                 ) : (
                     <>
                         {activeTab === 'responsive' ? (

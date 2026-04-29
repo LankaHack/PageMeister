@@ -1,4 +1,14 @@
-import { useMemo, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
+import {
+    memo,
+    useCallback,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type CSSProperties,
+    type DragEvent,
+    type ReactNode,
+} from 'react';
 
 import { IconBlocks, IconImport, IconWand } from '@components/icons/Icons';
 import { tokensToCssVariables } from '@editor/design-system/designTokens';
@@ -10,9 +20,11 @@ import type { Viewport } from '@stores/editorStore';
 
 type CanvasProps = {
     viewport: Viewport;
+    wireframeMode: boolean;
     page: BuilderPageModel;
     selectedNodeId: string | null;
     onSelectNode: (nodeId: string) => void;
+    onOpenImport: () => void;
     onInsertWidget: (widgetType: string) => void;
     onInsertWidgetAt: (widgetType: string, targetParentId: string | null, targetIndex: number) => void;
     onMoveNode: (nodeId: string, targetParentId: string | null, targetIndex: number) => void;
@@ -20,15 +32,18 @@ type CanvasProps = {
 
 export function Canvas({
     viewport,
+    wireframeMode,
     page,
     selectedNodeId,
     onSelectNode,
+    onOpenImport,
     onInsertWidget,
     onInsertWidgetAt,
     onMoveNode,
 }: CanvasProps): JSX.Element {
     const [activeDropKey, setActiveDropKey] = useState<string | null>(null);
     const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+    const frameRef = useRef<HTMLDivElement | null>(null);
 
     const rootNodes = useMemo(() => (
         page.rootNodeIds
@@ -36,17 +51,20 @@ export function Canvas({
             .filter((node): node is BuilderNode => Boolean(node) && ! node.meta.hidden && isVisibleAtBreakpoint(node.visibility, viewport))
     ), [page, viewport]);
 
+    const selectedNode = selectedNodeId ? page.nodes[selectedNodeId] ?? null : null;
+    const selectionLabel = selectedNode ? buildSelectionLabel(selectedNode) : null;
+
     const tokenStyle = useMemo<CSSProperties>(
         () => tokensToCssVariables(page.designTokens) as CSSProperties,
         [page.designTokens]
     );
 
-    const handleDragEnd = (): void => {
+    const handleDragEnd = useCallback((): void => {
         setActiveDropKey(null);
         setDraggingNodeId(null);
-    };
+    }, []);
 
-    const handleDragOverTarget = (
+    const handleDragOverTarget = useCallback((
         event: DragEvent<HTMLElement>,
         parentId: string | null,
         index: number
@@ -62,9 +80,9 @@ export function Canvas({
         event.preventDefault();
         event.dataTransfer.dropEffect = payload.kind === 'new-widget' ? 'copy' : 'move';
         setActiveDropKey(buildDropKey(parentId, index));
-    };
+    }, [page]);
 
-    const handleDropZoneLeave = (event: DragEvent<HTMLElement>): void => {
+    const handleDropZoneLeave = useCallback((event: DragEvent<HTMLElement>): void => {
         const nextTarget = event.relatedTarget;
 
         if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) {
@@ -72,9 +90,9 @@ export function Canvas({
         }
 
         setActiveDropKey(null);
-    };
+    }, []);
 
-    const handleDropToTarget = (
+    const handleDropToTarget = useCallback((
         event: DragEvent<HTMLElement>,
         parentId: string | null,
         index: number
@@ -96,9 +114,9 @@ export function Canvas({
         }
 
         onMoveNode(payload.nodeId, parentId, index);
-    };
+    }, [onInsertWidgetAt, onMoveNode, page]);
 
-    const handleNodeDragStart = (event: DragEvent<HTMLElement>, node: BuilderNode): void => {
+    const handleNodeDragStart = useCallback((event: DragEvent<HTMLElement>, node: BuilderNode): void => {
         event.stopPropagation();
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData(DND_MIME_TYPE, serializeDragPayload({
@@ -108,48 +126,81 @@ export function Canvas({
         }));
         event.dataTransfer.setData('text/plain', node.type);
         setDraggingNodeId(node.id);
-    };
+    }, []);
+
+    const renderedTree = useMemo(() => {
+        if (rootNodes.length === 0) {
+            return (
+                <CanvasPlaceholder
+                    onOpenImport={onOpenImport}
+                    onInsertWidget={onInsertWidget}
+                    isActive={activeDropKey === buildDropKey(null, 0)}
+                    onDropToRoot={(event) => handleDropToTarget(event, null, 0)}
+                    onDragOverRoot={(event) => handleDragOverTarget(event, null, 0)}
+                    onDropZoneLeave={handleDropZoneLeave}
+                />
+            );
+        }
+
+        return (
+            <div className="pm-canvas__surface">
+                <CanvasDropList
+                    parentId={null}
+                    nodes={rootNodes}
+                    page={page}
+                    viewport={viewport}
+                    activeDropKey={activeDropKey}
+                    draggingNodeId={draggingNodeId}
+                    onSelectNode={onSelectNode}
+                    onDropToTarget={handleDropToTarget}
+                    onDragOverTarget={handleDragOverTarget}
+                    onDropZoneLeave={handleDropZoneLeave}
+                    onNodeDragStart={handleNodeDragStart}
+                    onNodeDragEnd={handleDragEnd}
+                />
+            </div>
+        );
+    }, [
+        activeDropKey,
+        draggingNodeId,
+        handleDragEnd,
+        handleDragOverTarget,
+        handleDropToTarget,
+        handleDropZoneLeave,
+        handleNodeDragStart,
+        onInsertWidget,
+        onOpenImport,
+        onSelectNode,
+        page,
+        rootNodes,
+        viewport,
+    ]);
 
     return (
         <section className="pm-canvas" aria-label="Editor-Canvas">
-            <div className="pm-canvas__frame" data-viewport={viewport} style={tokenStyle}>
-                {rootNodes.length === 0 ? (
-                    <CanvasPlaceholder
-                        onInsertWidget={onInsertWidget}
-                        isActive={activeDropKey === buildDropKey(null, 0)}
-                        onDropToRoot={(event) => handleDropToTarget(event, null, 0)}
-                        onDragOverRoot={(event) => handleDragOverTarget(event, null, 0)}
-                        onDropZoneLeave={handleDropZoneLeave}
-                    />
-                ) : (
-                    <div className="pm-canvas__surface">
-                        <CanvasDropList
-                            parentId={null}
-                            nodes={rootNodes}
-                            page={page}
-                            viewport={viewport}
-                            selectedNodeId={selectedNodeId}
-                            activeDropKey={activeDropKey}
-                            draggingNodeId={draggingNodeId}
-                            onSelectNode={onSelectNode}
-                            onDropToTarget={handleDropToTarget}
-                            onDragOverTarget={handleDragOverTarget}
-                            onDropZoneLeave={handleDropZoneLeave}
-                            onNodeDragStart={handleNodeDragStart}
-                            onNodeDragEnd={handleDragEnd}
-                        />
-                    </div>
-                )}
+            <div
+                ref={frameRef}
+                className={`pm-canvas__frame${wireframeMode ? ' is-wireframe' : ''}`}
+                data-viewport={viewport}
+                data-render-mode={wireframeMode ? 'wireframe' : 'visual'}
+                style={tokenStyle}
+            >
+                {renderedTree}
+                <SelectionOverlay
+                    frameRef={frameRef}
+                    selectedNodeId={selectedNodeId}
+                    label={selectionLabel}
+                    layoutVersion={`${page.meta.updatedAt}:${viewport}:${wireframeMode ? 'wireframe' : 'visual'}`}
+                />
             </div>
         </section>
     );
 }
 
-function CanvasNode({
+const CanvasNode = memo(function CanvasNode({
     node,
     page,
     viewport,
-    selectedNodeId,
     activeDropKey,
     draggingNodeId,
     onSelectNode,
@@ -162,7 +213,6 @@ function CanvasNode({
     node: BuilderNode;
     page: BuilderPageModel;
     viewport: Viewport;
-    selectedNodeId: string | null;
     activeDropKey: string | null;
     draggingNodeId: string | null;
     onSelectNode: (nodeId: string) => void;
@@ -185,7 +235,6 @@ function CanvasNode({
                 nodes={childNodes}
                 page={page}
                 viewport={viewport}
-                selectedNodeId={selectedNodeId}
                 activeDropKey={activeDropKey}
                 draggingNodeId={draggingNodeId}
                 onSelectNode={onSelectNode}
@@ -201,7 +250,8 @@ function CanvasNode({
     if (! definition) {
         return (
             <article
-                className={`pm-node-frame${selectedNodeId === node.id ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-dragging' : ''}`}
+                className={`pm-node-frame${draggingNodeId === node.id ? ' is-dragging' : ''}`}
+                data-node-id={node.id}
                 onClick={() => onSelectNode(node.id)}
                 draggable
                 onDragStart={(event) => onNodeDragStart(event, node)}
@@ -219,7 +269,8 @@ function CanvasNode({
 
     return (
         <article
-            className={`pm-node-frame${selectedNodeId === node.id ? ' is-selected' : ''}${draggingNodeId === node.id ? ' is-dragging' : ''}`}
+            className={`pm-node-frame${draggingNodeId === node.id ? ' is-dragging' : ''}`}
+            data-node-id={node.id}
             onClick={(event) => {
                 event.stopPropagation();
                 onSelectNode(node.id);
@@ -233,7 +284,7 @@ function CanvasNode({
             }}
             role="button"
             tabIndex={0}
-            aria-pressed={selectedNodeId === node.id}
+            aria-pressed="false"
             aria-label={`${definition.title} auswaehlen`}
             draggable={! isLocked}
             onDragStart={(event) => {
@@ -250,19 +301,18 @@ function CanvasNode({
             {definition.renderEditor({
                 node,
                 viewport,
-                isSelected: selectedNodeId === node.id,
+                isSelected: false,
                 children,
             })}
         </article>
     );
-}
+});
 
 function CanvasDropList({
     parentId,
     nodes,
     page,
     viewport,
-    selectedNodeId,
     activeDropKey,
     draggingNodeId,
     onSelectNode,
@@ -276,7 +326,6 @@ function CanvasDropList({
     nodes: BuilderNode[];
     page: BuilderPageModel;
     viewport: Viewport;
-    selectedNodeId: string | null;
     activeDropKey: string | null;
     draggingNodeId: string | null;
     onSelectNode: (nodeId: string) => void;
@@ -307,7 +356,6 @@ function CanvasDropList({
                         node={node}
                         page={page}
                         viewport={viewport}
-                        selectedNodeId={selectedNodeId}
                         activeDropKey={activeDropKey}
                         draggingNodeId={draggingNodeId}
                         onSelectNode={onSelectNode}
@@ -359,12 +407,14 @@ function DropZone({
 }
 
 function CanvasPlaceholder({
+    onOpenImport,
     onInsertWidget,
     isActive,
     onDropToRoot,
     onDragOverRoot,
     onDropZoneLeave,
 }: {
+    onOpenImport: () => void;
     onInsertWidget: (widgetType: string) => void;
     isActive: boolean;
     onDropToRoot: (event: DragEvent<HTMLElement>) => void;
@@ -394,7 +444,7 @@ function CanvasPlaceholder({
                 >
                     <IconBlocks /> Element einfuegen
                 </button>
-                <button type="button" className="pm-btn pm-btn--soft pm-btn--lg">
+                <button type="button" className="pm-btn pm-btn--soft pm-btn--lg" onClick={onOpenImport}>
                     <IconImport /> HTML importieren
                 </button>
             </div>
@@ -486,4 +536,127 @@ function isNodeInsideSubtree(page: BuilderPageModel, nodeId: string, subtreeRoot
     }
 
     return false;
+}
+
+const SelectionOverlay = memo(function SelectionOverlay({
+    frameRef,
+    selectedNodeId,
+    label,
+    layoutVersion,
+}: {
+    frameRef: React.RefObject<HTMLDivElement | null>;
+    selectedNodeId: string | null;
+    label: string | null;
+    layoutVersion: string;
+}): JSX.Element | null {
+    const [box, setBox] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+
+    useLayoutEffect(() => {
+        const frame = frameRef.current;
+
+        if (! frame || ! selectedNodeId) {
+            setBox(null);
+
+            return;
+        }
+
+        let rafId: number | null = null;
+        let observedNode: HTMLElement | null = null;
+        const resizeObserver = new ResizeObserver(() => {
+            queueMeasure();
+        });
+        const measure = (): void => {
+            const currentFrame = frameRef.current;
+
+            if (! currentFrame || ! selectedNodeId) {
+                setBox(null);
+
+                return;
+            }
+
+            const escapedId = typeof window.CSS !== 'undefined' && typeof window.CSS.escape === 'function'
+                ? window.CSS.escape(selectedNodeId)
+                : selectedNodeId.replace(/"/g, '\\"');
+            const selectedElement = currentFrame.querySelector<HTMLElement>(`[data-node-id="${escapedId}"]`);
+
+            if (! selectedElement) {
+                setBox(null);
+
+                return;
+            }
+
+            if (observedNode !== selectedElement) {
+                if (observedNode) {
+                    resizeObserver.unobserve(observedNode);
+                }
+
+                observedNode = selectedElement;
+                resizeObserver.observe(selectedElement);
+            }
+
+            const frameRect = currentFrame.getBoundingClientRect();
+            const targetRect = selectedElement.getBoundingClientRect();
+            setBox({
+                top: targetRect.top - frameRect.top,
+                left: targetRect.left - frameRect.left,
+                width: targetRect.width,
+                height: targetRect.height,
+            });
+        };
+        const queueMeasure = (): void => {
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+
+            rafId = window.requestAnimationFrame(() => {
+                measure();
+            });
+        };
+
+        resizeObserver.observe(frame);
+        queueMeasure();
+
+        const scrollContainer = frame.closest('.pm-canvas');
+
+        scrollContainer?.addEventListener('scroll', queueMeasure, { passive: true });
+        window.addEventListener('resize', queueMeasure, { passive: true });
+
+        return () => {
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+
+            scrollContainer?.removeEventListener('scroll', queueMeasure);
+            window.removeEventListener('resize', queueMeasure);
+            resizeObserver.disconnect();
+        };
+    }, [frameRef, selectedNodeId, layoutVersion]);
+
+    if (! selectedNodeId || ! box) {
+        return null;
+    }
+
+    return (
+        <div
+            key={selectedNodeId}
+            className="pm-selection-overlay"
+            style={{
+                top: `${box.top}px`,
+                left: `${box.left}px`,
+                width: `${box.width}px`,
+                height: `${box.height}px`,
+            }}
+            aria-hidden="true"
+        >
+            {label && <span className="pm-selection-overlay__label">{label}</span>}
+        </div>
+    );
+});
+
+function buildSelectionLabel(node: BuilderNode): string {
+    const definition = getWidgetDefinition(node.type);
+    const widgetTitle = definition?.title ?? node.type;
+    const nodeName = node.meta.customName || node.label;
+
+    return `${widgetTitle} · ${nodeName}`;
 }

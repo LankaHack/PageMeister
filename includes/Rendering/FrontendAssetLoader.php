@@ -10,6 +10,7 @@ use WP_Post;
 final class FrontendAssetLoader
 {
     private const INLINE_CSS_HANDLE = 'pagemeister-frontend-inline';
+    private const INVALID_PATH_PATTERN = '/(^|\/|\\\\)\.\.?(?:\/|\\\\|$)|[\x00-\x1F]/';
 
     private PageModelRepository $repository;
 
@@ -112,6 +113,11 @@ final class FrontendAssetLoader
     private function enqueueWidgetStyle(string $handle, string $relativePath): void
     {
         $path = $this->normalizeRelativePath($relativePath);
+
+        if ($path === null) {
+            return;
+        }
+
         $absolutePath = PAGEMEISTER_PLUGIN_DIR . $path;
 
         if (! is_readable($absolutePath)) {
@@ -129,6 +135,11 @@ final class FrontendAssetLoader
     private function enqueueWidgetScript(string $handle, string $relativePath): void
     {
         $path = $this->normalizeRelativePath($relativePath);
+
+        if ($path === null) {
+            return;
+        }
+
         $absolutePath = PAGEMEISTER_PLUGIN_DIR . $path;
 
         if (! is_readable($absolutePath)) {
@@ -144,9 +155,15 @@ final class FrontendAssetLoader
         );
     }
 
-    private function normalizeRelativePath(string $path): string
+    private function normalizeRelativePath(string $path): ?string
     {
-        return ltrim(str_replace('\\', '/', $path), '/');
+        $normalized = ltrim(str_replace('\\', '/', trim($path)), '/');
+
+        if ($normalized === '' || preg_match(self::INVALID_PATH_PATTERN, $normalized) === 1) {
+            return null;
+        }
+
+        return $normalized;
     }
 
     private function assetVersion(string $filePath): string

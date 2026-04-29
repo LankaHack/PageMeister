@@ -146,6 +146,47 @@ export type ReusableLibraryItem = {
     payload: ReusableLibraryPayload;
 };
 
+export type HtmlImportReportItem = {
+    level: 'info' | 'warning';
+    code: string;
+    message: string;
+    domPath?: string;
+};
+
+export type HtmlImportReport = {
+    sourceLength: number;
+    mappedNodeCount: number;
+    fallbackNodeCount: number;
+    customHtmlNodeCount: number;
+    ignoredTagCount: number;
+    items: HtmlImportReportItem[];
+};
+
+export type HtmlImportResult = {
+    page: BuilderPageModel;
+    report: HtmlImportReport;
+};
+
+export type HtmlExportReport = {
+    pageId: string;
+    title: string;
+    generatedAt: Timestamp;
+    assetBasePath: string;
+    fileCount: number;
+    generatedFiles: string[];
+    usedWidgets: string[];
+    warnings: string[];
+    cssAssetCount: number;
+    jsAssetCount: number;
+    packageBytes: number;
+};
+
+export type HtmlExportResult = {
+    fileName: string;
+    archiveBase64: string;
+    report: HtmlExportReport;
+};
+
 export type PageMeta = {
     createdAt: Timestamp;
     updatedAt: Timestamp;

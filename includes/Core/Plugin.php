@@ -8,6 +8,8 @@ use PageMeister\Admin\AdminMenu;
 use PageMeister\Admin\BuilderPage;
 use PageMeister\Admin\EditorAssets;
 use PageMeister\Builder\ReusableLibraryRepository;
+use PageMeister\Rest\HtmlExportController;
+use PageMeister\Rest\HtmlImportController;
 use PageMeister\Rendering\FrontendAssetLoader;
 use PageMeister\Rest\PageModelController;
 use PageMeister\Rest\ReusableLibraryController;
@@ -26,6 +28,10 @@ final class Plugin
 
     private ReusableLibraryRepository $reusableLibraryRepository;
 
+    private HtmlImportController $htmlImportController;
+
+    private HtmlExportController $htmlExportController;
+
     private FrontendAssetLoader $frontendAssetLoader;
 
     private function __construct(
@@ -34,6 +40,8 @@ final class Plugin
         ?PageModelController $pageModelController = null,
         ?ReusableLibraryController $reusableLibraryController = null,
         ?ReusableLibraryRepository $reusableLibraryRepository = null,
+        ?HtmlImportController $htmlImportController = null,
+        ?HtmlExportController $htmlExportController = null,
         ?FrontendAssetLoader $frontendAssetLoader = null
     )
     {
@@ -44,6 +52,8 @@ final class Plugin
         $this->pageModelController = $pageModelController ?? new PageModelController();
         $this->reusableLibraryController = $reusableLibraryController ?? new ReusableLibraryController();
         $this->reusableLibraryRepository = $reusableLibraryRepository ?? new ReusableLibraryRepository();
+        $this->htmlImportController = $htmlImportController ?? new HtmlImportController();
+        $this->htmlExportController = $htmlExportController ?? new HtmlExportController();
         $this->frontendAssetLoader = $frontendAssetLoader ?? new FrontendAssetLoader();
     }
 
@@ -66,6 +76,8 @@ final class Plugin
         add_action('wp_enqueue_scripts', [$this->frontendAssetLoader, 'enqueue']);
         add_action('rest_api_init', [$this->pageModelController, 'registerRoutes']);
         add_action('rest_api_init', [$this->reusableLibraryController, 'registerRoutes']);
+        add_action('rest_api_init', [$this->htmlImportController, 'registerRoutes']);
+        add_action('rest_api_init', [$this->htmlExportController, 'registerRoutes']);
     }
 
     public function loadTextDomain(): void

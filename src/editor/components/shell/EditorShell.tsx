@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Canvas } from '@components/canvas/Canvas';
 import { DesignTokensPanel } from '@components/design-system/DesignTokensPanel';
+import { HtmlImportModal } from '@components/import/HtmlImportModal';
 import { LeftSidebar } from '@components/sidebar-left/LeftSidebar';
 import { RightSidebar } from '@components/sidebar-right/RightSidebar';
 import { Topbar } from '@components/topbar/Topbar';
@@ -10,6 +11,7 @@ import type {
     BuilderEditorDocument,
     BuilderNode,
     DesignToken,
+    HtmlImportResult,
     ReusableLibraryItem,
     ReusableLibraryScope,
     StyleValue,
@@ -52,6 +54,9 @@ type EditorShellProps = {
     onApplyPageTemplate: (itemId: string) => void;
     onInsertSectionTemplate: (itemId: string) => void;
     onInsertGlobalComponent: (itemId: string, syncMode: 'detached' | 'linked') => void;
+    onPreviewHtmlImport: (html: string) => Promise<HtmlImportResult | null>;
+    onApplyHtmlImport: (result: HtmlImportResult) => void;
+    onExportHtml: () => Promise<boolean>;
     onUndo: () => void;
     onRedo: () => void;
     onSave: () => Promise<void>;
@@ -94,6 +99,9 @@ export function EditorShell({
     onApplyPageTemplate,
     onInsertSectionTemplate,
     onInsertGlobalComponent,
+    onPreviewHtmlImport,
+    onApplyHtmlImport,
+    onExportHtml,
     onUndo,
     onRedo,
     onSave,
@@ -104,6 +112,8 @@ export function EditorShell({
     const viewport = activeBreakpoint as Viewport;
     const nodeCount = Object.keys(document.page.nodes).length;
     const [isTokensPanelOpen, setIsTokensPanelOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [isWireframeMode, setIsWireframeMode] = useState(false);
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent): void => {
@@ -163,6 +173,13 @@ export function EditorShell({
                     void onSave();
                 }}
                 onOpenTokens={() => setIsTokensPanelOpen(true)}
+                onOpenImport={() => setIsImportModalOpen(true)}
+                onExport={() => {
+                    void onExportHtml();
+                }}
+                isExporting={isLoading}
+                isWireframeMode={isWireframeMode}
+                onToggleWireframeMode={() => setIsWireframeMode((current) => ! current)}
             />
 
             <div className="pm-app__body">
@@ -188,9 +205,11 @@ export function EditorShell({
                 />
                 <Canvas
                     viewport={viewport}
+                    wireframeMode={isWireframeMode}
                     page={document.page}
                     selectedNodeId={selectedNode?.id ?? null}
                     onSelectNode={onSelectNode}
+                    onOpenImport={() => setIsImportModalOpen(true)}
                     onInsertWidget={onInsertWidget}
                     onInsertWidgetAt={onInsertWidgetAt}
                     onMoveNode={onMoveNode}
@@ -240,6 +259,18 @@ export function EditorShell({
                 onClose={() => setIsTokensPanelOpen(false)}
                 onUpsertToken={onUpsertDesignToken}
                 onDeleteToken={onDeleteDesignToken}
+            />
+
+            <HtmlImportModal
+                open={isImportModalOpen}
+                isBusy={isLoading}
+                errorMessage={errorMessage}
+                onClose={() => setIsImportModalOpen(false)}
+                onPreview={onPreviewHtmlImport}
+                onApply={(result) => {
+                    onApplyHtmlImport(result);
+                    setIsImportModalOpen(false);
+                }}
             />
         </div>
     );

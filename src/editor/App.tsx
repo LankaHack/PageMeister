@@ -41,6 +41,9 @@ export function App(): JSX.Element {
             onApplyPageTemplate={pageStore.applyPageTemplate}
             onInsertSectionTemplate={pageStore.insertSectionTemplate}
             onInsertGlobalComponent={pageStore.insertGlobalComponent}
+            onPreviewHtmlImport={pageStore.previewHtmlImport}
+            onApplyHtmlImport={pageStore.applyHtmlImportResult}
+            onExportHtml={pageStore.exportHtml}
             onUndo={pageStore.undo}
             onRedo={pageStore.redo}
             onSave={pageStore.saveDocument}
