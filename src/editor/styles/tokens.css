@@ -1,0 +1,164 @@
+/*
+ * PageMeister Design Tokens
+ * --------------------------------------------------------------------------
+ * Warmes Off-White, tiefes Petrol als Kontrastfarbe, warmes Orange als Akzent.
+ * Bewusst gewaehlt, um sich vom generischen WordPress-Optionsformular abzuheben.
+ */
+
+:root {
+    /* ------------------------------------------------------------------ */
+    /* Color · Surface                                                     */
+    /* ------------------------------------------------------------------ */
+    --pm-color-canvas: #efe9df;          /* Hintergrund des gesamten Editors */
+    --pm-color-surface: #ffffff;         /* Panels, Sidebars                */
+    --pm-color-surface-raised: #fdfaf4;  /* Cards, hervorgehobene Bloecke   */
+    --pm-color-surface-sunken: #f4ede1;  /* Inputs, Drop-Zones              */
+    --pm-color-surface-overlay: rgba(255, 253, 248, 0.92);
+
+    /* ------------------------------------------------------------------ */
+    /* Color · Petrol (Kontrast / aktive Zustaende)                        */
+    /* ------------------------------------------------------------------ */
+    --pm-color-petrol-50:  #e7f1f3;
+    --pm-color-petrol-100: #c6dde2;
+    --pm-color-petrol-200: #93bec7;
+    --pm-color-petrol-300: #5a9ba8;
+    --pm-color-petrol-400: #2a7d8d;
+    --pm-color-petrol-500: #186272;      /* Primary */
+    --pm-color-petrol-600: #0f4c5c;
+    --pm-color-petrol-700: #0a3a47;
+    --pm-color-petrol-800: #07262f;
+
+    /* ------------------------------------------------------------------ */
+    /* Color · Accent (Orange · CTA, Import, Export)                       */
+    /* ------------------------------------------------------------------ */
+    --pm-color-accent-50:  #fdeede;
+    --pm-color-accent-100: #fbd6b3;
+    --pm-color-accent-200: #f8b97e;
+    --pm-color-accent-300: #f29a4d;
+    --pm-color-accent-400: #ec7f29;
+    --pm-color-accent-500: #d96914;      /* Accent */
+    --pm-color-accent-600: #b3540d;
+    --pm-color-accent-700: #8a3f0a;
+
+    /* ------------------------------------------------------------------ */
+    /* Color · Text                                                        */
+    /* ------------------------------------------------------------------ */
+    --pm-color-text-strong: #0a3a47;
+    --pm-color-text:        #1a3a44;
+    --pm-color-text-muted:  #5a6e76;
+    --pm-color-text-soft:   #84939a;
+    --pm-color-text-inverse:#fdfaf4;
+
+    /* ------------------------------------------------------------------ */
+    /* Color · Lines & States                                              */
+    /* ------------------------------------------------------------------ */
+    --pm-color-border:        #e2d8c8;
+    --pm-color-border-strong: #cbbfac;
+    --pm-color-border-focus:  var(--pm-color-petrol-400);
+    --pm-color-divider:       #ece4d5;
+
+    --pm-color-success: #2f8f5b;
+    --pm-color-warning: #c98a17;
+    --pm-color-danger:  #c2452f;
+    --pm-color-info:    var(--pm-color-petrol-400);
+
+    /* ------------------------------------------------------------------ */
+    /* Typography                                                          */
+    /* ------------------------------------------------------------------ */
+    --pm-font-sans: "Inter", "Plus Jakarta Sans", "Segoe UI", -apple-system,
+        BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --pm-font-display: "Plus Jakarta Sans", "Inter", "Segoe UI", sans-serif;
+    --pm-font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+    --pm-font-size-2xs: 10.5px;
+    --pm-font-size-xs:  11.5px;
+    --pm-font-size-sm:  12.5px;
+    --pm-font-size-md:  13.5px;
+    --pm-font-size-base:14px;
+    --pm-font-size-lg:  15.5px;
+    --pm-font-size-xl:  18px;
+    --pm-font-size-2xl: 22px;
+    --pm-font-size-3xl: 28px;
+
+    --pm-font-weight-regular:  400;
+    --pm-font-weight-medium:   500;
+    --pm-font-weight-semibold: 600;
+    --pm-font-weight-bold:     700;
+
+    --pm-line-height-tight:    1.15;
+    --pm-line-height-snug:     1.35;
+    --pm-line-height-normal:   1.55;
+    --pm-line-height-relaxed:  1.7;
+
+    --pm-letter-spacing-tight: -0.01em;
+    --pm-letter-spacing-wide:  0.04em;
+    --pm-letter-spacing-eyebrow: 0.16em;
+
+    /* ------------------------------------------------------------------ */
+    /* Spacing                                                             */
+    /* ------------------------------------------------------------------ */
+    --pm-space-0:  0;
+    --pm-space-1:  2px;
+    --pm-space-2:  4px;
+    --pm-space-3:  6px;
+    --pm-space-4:  8px;
+    --pm-space-5:  10px;
+    --pm-space-6:  12px;
+    --pm-space-8:  16px;
+    --pm-space-10: 20px;
+    --pm-space-12: 24px;
+    --pm-space-16: 32px;
+    --pm-space-20: 40px;
+    --pm-space-24: 48px;
+    --pm-space-32: 64px;
+
+    /* ------------------------------------------------------------------ */
+    /* Radius                                                              */
+    /* ------------------------------------------------------------------ */
+    --pm-radius-xs:   4px;
+    --pm-radius-sm:   6px;
+    --pm-radius-md:   10px;
+    --pm-radius-lg:   14px;
+    --pm-radius-xl:   20px;
+    --pm-radius-pill: 999px;
+
+    /* ------------------------------------------------------------------ */
+    /* Shadows · weich, atmosphaerisch, niemals plakativ                   */
+    /* ------------------------------------------------------------------ */
+    --pm-shadow-xs: 0 1px 2px rgba(15, 76, 92, 0.06);
+    --pm-shadow-sm: 0 2px 6px rgba(15, 76, 92, 0.08);
+    --pm-shadow-md: 0 8px 18px -6px rgba(15, 76, 92, 0.16),
+                    0 2px 4px rgba(15, 76, 92, 0.06);
+    --pm-shadow-lg: 0 18px 40px -16px rgba(15, 76, 92, 0.28),
+                    0 4px 12px rgba(15, 76, 92, 0.08);
+    --pm-shadow-focus: 0 0 0 3px rgba(42, 125, 141, 0.28);
+    --pm-shadow-accent: 0 8px 20px -8px rgba(217, 105, 20, 0.5);
+
+    /* ------------------------------------------------------------------ */
+    /* Layout · Editor-Chrome                                              */
+    /* ------------------------------------------------------------------ */
+    --pm-topbar-height:        56px;
+    --pm-statusbar-height:     32px;
+    --pm-sidebar-left-width:   320px;
+    --pm-sidebar-right-width:  340px;
+    --pm-canvas-padding:       var(--pm-space-12);
+
+    /* ------------------------------------------------------------------ */
+    /* Motion                                                              */
+    /* ------------------------------------------------------------------ */
+    --pm-ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --pm-ease-emphasized: cubic-bezier(0.2, 0.85, 0.1, 1);
+    --pm-duration-fast:    120ms;
+    --pm-duration-medium:  220ms;
+    --pm-duration-slow:    360ms;
+
+    /* ------------------------------------------------------------------ */
+    /* z-Index                                                             */
+    /* ------------------------------------------------------------------ */
+    --pm-z-base:    1;
+    --pm-z-canvas:  10;
+    --pm-z-chrome:  100;
+    --pm-z-overlay: 800;
+    --pm-z-modal:   1000;
+    --pm-z-toast:   1200;
+}

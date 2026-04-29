@@ -1,0 +1,7 @@
+.pm-image img {
+    image-rendering: auto;
+}
+
+.pm-image figcaption {
+    text-wrap: pretty;
+}
